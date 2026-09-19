@@ -98,6 +98,40 @@ public final class ModrinthHooks {
         return profiles.getParent().resolve("app.db");
     }
 
+    /**
+     * The Minecraft version Modrinth App has recorded for this instance.
+     *
+     * <p>Read-only, and silent about every way it can come up short: no database,
+     * a locked one, a schema a later release has rearranged. The caller falls back
+     * to another source, and none of this is worth a line in a launch log.
+     *
+     * @return the version, or null when the database does not say
+     */
+    public static String gameVersion(Path gameDir) {
+        Path database = databaseFor(gameDir);
+        if (database == null || !Files.isRegularFile(database)) {
+            return null;
+        }
+
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database);
+             PreparedStatement select =
+                     connection.prepareStatement("SELECT game_version FROM instances WHERE path = ?")) {
+
+            select.setString(1, gameDir.getFileName().toString());
+            try (ResultSet rows = select.executeQuery()) {
+                if (!rows.next()) {
+                    return null;
+                }
+                String version = rows.getString(1);
+                return version == null || version.isBlank() ? null : version.trim();
+            }
+        } catch (SQLException | RuntimeException | LinkageError e) {
+            // Same as configure(): the bundled SQLite is native code and may not
+            // load at all on an unusual platform.
+            return null;
+        }
+    }
+
     public static Result configure(Path gameDir, String preLaunchPath, String postExitPath) {
         String preLaunch = hookCommand(preLaunchPath);
         String postExit = hookCommand(postExitPath);

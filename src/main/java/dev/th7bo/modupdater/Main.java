@@ -112,6 +112,7 @@ public final class Main {
      */
     private static int installMod(Config config, String[] args) {
         String modId = flagValue(args, "--mod-id", "modupdater");
+        config.rememberMcVersion();
 
         if (!config.usable()) {
             Log.warn("no base URL configured; cannot install " + modId);
@@ -195,6 +196,10 @@ public final class Main {
     }
 
     private static int check(Config config) {
+        // Before anything is compared against it: the launcher may have moved
+        // this instance to another Minecraft version since the last launch.
+        config.rememberMcVersion();
+
         // Settle the previous session the same way the post-exit hook would.
         //
         // This used to call restoreIfUnconfirmed directly, which reverts anything
@@ -258,14 +263,17 @@ public final class Main {
             return List.of();
         }
 
-        FetchResult fetched = new ManifestClient().fetch(config.baseUrl(), token, config.mcVersion());
-        if (!(fetched instanceof FetchResult.Ok ok)) {
-            Log.warn(fetched.describe() + " — launching unchanged");
+        if (config.mcVersion() == null || config.mcVersion().isBlank()) {
+            Log.warn("no Minecraft version known — cannot check compatibility, launching unchanged");
             return List.of();
         }
 
-        if (config.mcVersion() == null || config.mcVersion().isBlank()) {
-            Log.warn("no Minecraft version configured — cannot check compatibility, launching unchanged");
+        Log.info("checking against Minecraft " + config.mcVersion()
+                + (config.mcVersionDetected() ? " (from the launcher)" : " (from modupdater.properties)"));
+
+        FetchResult fetched = new ManifestClient().fetch(config.baseUrl(), token, config.mcVersion());
+        if (!(fetched instanceof FetchResult.Ok ok)) {
+            Log.warn(fetched.describe() + " — launching unchanged");
             return List.of();
         }
 

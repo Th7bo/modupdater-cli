@@ -309,14 +309,15 @@ foreach ($idx in $chosen) {
 
     $version = $inst.Version
     if ($version -eq 'unknown') {
-        # Modrinth App keeps the game version in a database we don't read. If
-        # this instance was set up before, reuse that answer rather than asking.
+        # Nothing on disk said. If this instance was set up before, reuse that
+        # answer rather than asking again.
         $version = Read-Property (Join-Path $inst.GameDir 'modupdater.properties') 'mc\.version'
         if ($version) {
             Write-Host "  Using the Minecraft version from last time: $version"
         } else {
-            $version = Read-Host '  Which Minecraft version is this instance? (e.g. 1.21.4)'
-            if (-not $version) { Write-Warn '  Skipped - no version given.'; continue }
+            # Not fatal any more: the updater re-reads the launcher's own files
+            # at every launch, and writes the version here once it knows it.
+            $version = Read-Host '  Which Minecraft version is this instance? (Enter to detect it at launch)'
         }
     }
 
@@ -324,7 +325,8 @@ foreach ($idx in $chosen) {
     $stateDir = Join-Path $modsDir '.modupdater'
     New-Item -ItemType Directory -Force -Path $stateDir | Out-Null
 
-    Write-Utf8 (Join-Path $inst.GameDir 'modupdater.properties') @("base.url=$baseUrl", "mc.version=$version")
+    $settings = if ($version) { @("base.url=$baseUrl", "mc.version=$version") } else { @("base.url=$baseUrl") }
+    Write-Utf8 (Join-Path $inst.GameDir 'modupdater.properties') $settings
 
     $tokenFile = Join-Path $stateDir 'token'
     [IO.File]::WriteAllText($tokenFile, $token)

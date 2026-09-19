@@ -85,6 +85,8 @@ The installer looks in the usual locations for Prism, MultiMC and Modrinth App. 
 
    `mc.version` must be the exact Minecraft version of the instance. It is matched literally against what the server publishes, so `1.21.4` will not match a build published for `1.21.5`.
 
+   You can leave it out. Before every check the updater reads the version out of the launcher's own files — Prism's `mmc-pack.json`, MultiMC's `instance.cfg`, Modrinth App's `app.db`, and failing those the startup line in `logs/latest.log` — and writes what it finds back into `mc.version`. So moving an instance from 26.1.2 to 26.2 in the launcher is enough: the next launch checks against 26.2 without anyone editing this file. A `--mc` flag or `MODUPDATER_MC_VERSION` still overrides it for that run.
+
 4. Add the hooks yourself, as below.
 
 ## Wire it into your launcher
@@ -304,7 +306,7 @@ Resolution order: command-line flag, then `modupdater.properties`, then environm
 |---|---|---|---|
 | `--base-url` | `base.url` | `MODUPDATER_BASE_URL` | ModUpdater server root |
 | `--mods-dir` | — | `MODUPDATER_MODS_DIR` | Path to `mods/` (default `./mods`) |
-| `--mc` | `mc.version` | `MODUPDATER_MC_VERSION` | Instance's Minecraft version |
+| `--mc` | `mc.version` | `MODUPDATER_MC_VERSION` | Instance's Minecraft version — detected from the launcher when the flag and environment are unset, and the file is kept in step |
 | `--token-file` | `token.file` | `MODUPDATER_TOKEN_FILE` | Token file (default `<mods>/.modupdater/token`) |
 | `--relaunch-command` | `relaunch.command` | `MODUPDATER_RELAUNCH_COMMAND` | Run after a successful session |
 | — | — | `MODUPDATER_TOKEN` | Token directly, instead of a file |

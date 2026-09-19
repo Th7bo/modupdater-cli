@@ -245,4 +245,30 @@ class ModrinthHooksTest {
         assertInstanceOf(ModrinthHooks.Result.Configured.class, result);
         assertNull(hook(root, "wrapper"));
     }
+
+    @Test
+    void readsTheGameVersionOutOfTheDatabase(@TempDir Path root) throws Exception {
+        Path gameDir = modrinthWith(root, "Skyblock", "Skyblock", null);
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + root.resolve("app.db"));
+             Statement s = c.createStatement()) {
+            s.execute("ALTER TABLE instances ADD COLUMN game_version TEXT");
+            s.execute("UPDATE instances SET game_version = '26.2' WHERE path = 'Skyblock'");
+        }
+
+        assertEquals("26.2", ModrinthHooks.gameVersion(gameDir));
+    }
+
+    @Test
+    void saysNothingWhenTheSchemaHasNoSuchColumn(@TempDir Path root) throws Exception {
+        // A later release may rearrange its own database. That is a reason to
+        // fall back to another source, not to fail a launch.
+        assertNull(ModrinthHooks.gameVersion(modrinthWith(root, "Skyblock", "Skyblock", null)));
+    }
+
+    @Test
+    void saysNothingWhenThereIsNoDatabase(@TempDir Path root) throws IOException {
+        Path gameDir = Files.createDirectories(root.resolve("profiles").resolve("Skyblock"));
+
+        assertNull(ModrinthHooks.gameVersion(gameDir));
+    }
 }

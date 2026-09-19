@@ -7,8 +7,7 @@ import java.nio.file.Path;
  *
  * @param launcher   "Prism" / "MultiMC" / "Modrinth"
  * @param name       what the launcher shows the user
- * @param mcVersion  null when it could not be determined — Modrinth App keeps
- *                   this in a SQLite database, so the installer has to ask
+ * @param mcVersion  null when nothing on disk says, and the installer has to ask
  * @param gameDir    the directory containing {@code mods/}
  * @param instanceCfg Prism's {@code instance.cfg}, or null for other launchers
  */

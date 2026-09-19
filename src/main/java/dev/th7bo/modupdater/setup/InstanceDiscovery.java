@@ -1,10 +1,6 @@
 package dev.th7bo.modupdater.setup;
 
-import com.google.gson.Gson;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParseException;
+import dev.th7bo.modupdater.instance.GameVersion;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -26,7 +22,6 @@ public final class InstanceDiscovery {
 
     private final Path home;
     private final Path appData;
-    private final Gson gson = new Gson();
 
     public InstanceDiscovery(Path home, Path appData) {
         this.home = home;
@@ -125,7 +120,7 @@ public final class InstanceDiscovery {
             instances.add(new Instance(
                     launcher,
                     prismName(cfg, dir),
-                    minecraftVersion(dir.resolve("mmc-pack.json")),
+                    GameVersion.fromPrismPack(dir.resolve("mmc-pack.json")),
                     gameDir,
                     cfg));
         }
@@ -141,9 +136,14 @@ public final class InstanceDiscovery {
             if (!Files.isDirectory(dir.resolve("mods")) && !Files.isRegularFile(dir.resolve("profile.json"))) {
                 continue;
             }
-            // Modrinth App stores the game version in app.db (SQLite), which we
-            // deliberately do not open — the installer asks instead.
-            instances.add(new Instance("Modrinth", dir.getFileName().toString(), null, dir, null));
+            // Modrinth App keeps the game version in app.db rather than in the
+            // profile folder, so it is read the same way every launch reads it.
+            instances.add(new Instance(
+                    "Modrinth",
+                    dir.getFileName().toString(),
+                    GameVersion.detect(dir.resolve("mods")),
+                    dir,
+                    null));
         }
 
         return instances;
@@ -172,46 +172,6 @@ public final class InstanceDiscovery {
 
         String name = properties.getProperty("name");
         return name == null || name.isBlank() ? dir.getFileName().toString() : name;
-    }
-
-    /** Reads the {@code net.minecraft} component version out of Prism's mmc-pack.json. */
-    String minecraftVersion(Path packFile) {
-        if (!Files.isRegularFile(packFile)) {
-            return null;
-        }
-
-        try {
-            String json = Files.readString(packFile, StandardCharsets.UTF_8);
-            JsonObject root = gson.fromJson(json, JsonObject.class);
-            if (root == null) {
-                return null;
-            }
-
-            JsonElement components = root.get("components");
-            if (components == null || !components.isJsonArray()) {
-                return null;
-            }
-
-            JsonArray array = components.getAsJsonArray();
-            for (JsonElement element : array) {
-                if (!element.isJsonObject()) {
-                    continue;
-                }
-                JsonObject component = element.getAsJsonObject();
-                JsonElement uid = component.get("uid");
-                if (uid == null || !uid.isJsonPrimitive() || !"net.minecraft".equals(uid.getAsString())) {
-                    continue;
-                }
-                JsonElement version = component.get("version");
-                if (version != null && version.isJsonPrimitive()) {
-                    return version.getAsString();
-                }
-            }
-        } catch (IOException | JsonParseException | IllegalStateException e) {
-            return null;
-        }
-
-        return null;
     }
 
     private static List<Path> childDirectories(Path root) {

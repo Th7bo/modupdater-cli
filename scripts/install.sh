@@ -269,23 +269,27 @@ for idx in "${chosen[@]}"; do
     bold "Setting up: $name"
 
     if [ "$version" = "unknown" ]; then
-        # Modrinth App keeps the game version in a database we don't read. If
-        # this instance was set up before, reuse that answer rather than asking
-        # for it again.
+        # Nothing on disk said. If this instance was set up before, reuse that
+        # answer rather than asking for it again.
         version="$(read_property 'mc\.version' "$gamedir/modupdater.properties")"
         if [ -n "$version" ]; then
             echo "  Using the Minecraft version from last time: $version"
         else
-            printf '  Which Minecraft version is this instance? (e.g. 1.21.4): '
+            # Not fatal any more: the updater re-reads the launcher's own files
+            # at every launch, and writes the version here once it knows it.
+            printf '  Which Minecraft version is this instance? (Enter to detect it at launch): '
             read -r version
-            [ -n "$version" ] || { warn "  Skipped — no version given."; continue; }
         fi
     fi
 
     mods_dir="$gamedir/mods"
     mkdir -p "$mods_dir/.modupdater"
 
-    printf 'base.url=%s\nmc.version=%s\n' "$base_url" "$version" > "$gamedir/modupdater.properties"
+    if [ -n "$version" ]; then
+        printf 'base.url=%s\nmc.version=%s\n' "$base_url" "$version" > "$gamedir/modupdater.properties"
+    else
+        printf 'base.url=%s\n' "$base_url" > "$gamedir/modupdater.properties"
+    fi
 
     printf '%s' "$token" > "$mods_dir/.modupdater/token"
     chmod 600 "$mods_dir/.modupdater/token"
