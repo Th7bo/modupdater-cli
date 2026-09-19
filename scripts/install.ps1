@@ -173,6 +173,26 @@ if ($selection -eq 'all') {
 $settingsFile = Join-Path $installDir 'settings.properties'
 $savedTokenFile = Join-Path $installDir 'token'
 
+# Sets one key in a .properties file without disturbing the rest of it.
+#
+# This used to write the whole file from scratch, which silently dropped every
+# setting the installer does not ask about - profiles.enabled, profile.default,
+# relaunch.command - so re-running it to pick up a new build turned the profile
+# selector off and left no trace of why.
+function Set-Property ($file, $key, $value) {
+    # Escaped: the keys have dots in them, and an unescaped dot matches anything.
+    $pattern = '^\s*' + [regex]::Escape($key) + '\s*='
+    $lines = if (Test-Path -LiteralPath $file) { @(Get-Content -LiteralPath $file) } else { @() }
+
+    $replaced = $false
+    $out = foreach ($line in $lines) {
+        if (-not $replaced -and $line -match $pattern) { $replaced = $true; "$key=$value" } else { $line }
+    }
+    if (-not $replaced) { $out = @($out) + "$key=$value" }
+
+    Write-Utf8 $file $out
+}
+
 function Read-Property ($file, $key) {
     if (-not (Test-Path -LiteralPath $file)) { return $null }
     foreach ($line in Get-Content -LiteralPath $file) {
@@ -325,8 +345,9 @@ foreach ($idx in $chosen) {
     $stateDir = Join-Path $modsDir '.modupdater'
     New-Item -ItemType Directory -Force -Path $stateDir | Out-Null
 
-    $settings = if ($version) { @("base.url=$baseUrl", "mc.version=$version") } else { @("base.url=$baseUrl") }
-    Write-Utf8 (Join-Path $inst.GameDir 'modupdater.properties') $settings
+    $propertiesFile = Join-Path $inst.GameDir 'modupdater.properties'
+    Set-Property $propertiesFile 'base.url' $baseUrl
+    if ($version) { Set-Property $propertiesFile 'mc.version' $version }
 
     $tokenFile = Join-Path $stateDir 'token'
     [IO.File]::WriteAllText($tokenFile, $token)

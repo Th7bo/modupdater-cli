@@ -259,6 +259,27 @@ set_cfg_key() {
     mv "$tmp" "$cfg_file"
 }
 
+# Sets one key in a .properties file without disturbing the rest of it.
+#
+# This used to write the whole file from scratch, which silently dropped every
+# setting the installer does not ask about — profiles.enabled, profile.default,
+# relaunch.command — so re-running it to pick up a new build turned the profile
+# selector off and left no trace of why.
+set_property() {
+    prop_file="$1"; prop_key="$2"; prop_value="$3"
+    tmp="$(mktemp)"
+    if [ -f "$prop_file" ] && grep -q "^[[:space:]]*${prop_key}[[:space:]]*=" "$prop_file"; then
+        awk -v k="$prop_key" -v v="$prop_value" \
+            '$0 ~ "^[ \t]*" k "[ \t]*=" { print k "=" v; next } { print }' "$prop_file" > "$tmp"
+    else
+        [ -f "$prop_file" ] && cat "$prop_file" > "$tmp"
+        # A file that does not end in a newline would otherwise join the two keys.
+        [ -s "$tmp" ] && [ -n "$(tail -c 1 "$tmp")" ] && printf '\n' >> "$tmp"
+        printf '%s=%s\n' "$prop_key" "$prop_value" >> "$tmp"
+    fi
+    mv "$tmp" "$prop_file"
+}
+
 manual_needed=0
 
 for idx in "${chosen[@]}"; do
@@ -285,11 +306,8 @@ for idx in "${chosen[@]}"; do
     mods_dir="$gamedir/mods"
     mkdir -p "$mods_dir/.modupdater"
 
-    if [ -n "$version" ]; then
-        printf 'base.url=%s\nmc.version=%s\n' "$base_url" "$version" > "$gamedir/modupdater.properties"
-    else
-        printf 'base.url=%s\n' "$base_url" > "$gamedir/modupdater.properties"
-    fi
+    set_property "$gamedir/modupdater.properties" 'base.url' "$base_url"
+    [ -n "$version" ] && set_property "$gamedir/modupdater.properties" 'mc.version' "$version"
 
     printf '%s' "$token" > "$mods_dir/.modupdater/token"
     chmod 600 "$mods_dir/.modupdater/token"
