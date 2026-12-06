@@ -291,8 +291,13 @@ try {
     Write-Host  "  Run it by full path instead: $(Join-Path $installDir 'modupdater.bat') profile enable"
 }
 
+# Prism splits the command line treating '\' as an escape, so
+# C:\Users\me\check.bat arrives as C:Usersmecheck.bat. Forward slashes survive
+# its parser and Windows accepts them.
 $preHook = Join-Path $installDir 'check.bat'
 $postHook = Join-Path $installDir 'apply.bat'
+$prismPre = $preHook -replace '\\', '/'
+$prismPost = $postHook -replace '\\', '/'
 
 # ── Per-instance setup ──────────────────────────────────────────────────────
 
@@ -360,13 +365,13 @@ foreach ($idx in $chosen) {
         if ($reply -match '^[Nn]') {
             $manualNeeded = $true
             Write-Host '  Skipped. Add these yourself under Settings > Custom commands:'
-            Write-Host "    Pre-launch: $preHook"
-            Write-Host "    Post-exit:  $postHook"
+            Write-Host "    Pre-launch: $prismPre"
+            Write-Host "    Post-exit:  $prismPost"
         } else {
             Copy-Item $inst.Cfg "$($inst.Cfg).modupdater-backup" -Force
             Set-CfgKey $inst.Cfg 'OverrideCommands' 'true'
-            Set-CfgKey $inst.Cfg 'PreLaunchCommand' (Quote-ForCfg $preHook)
-            Set-CfgKey $inst.Cfg 'PostExitCommand' (Quote-ForCfg $postHook)
+            Set-CfgKey $inst.Cfg 'PreLaunchCommand' (Quote-ForCfg $prismPre)
+            Set-CfgKey $inst.Cfg 'PostExitCommand' (Quote-ForCfg $prismPost)
             Write-Ok '  Launcher hooks configured (backup alongside instance.cfg)'
             Write-Warn '  Close and reopen Prism so it picks up the change.'
         }
